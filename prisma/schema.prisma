@@ -1,0 +1,64 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  author
+  public
+}
+
+enum PostStatus {
+  draft
+  scheduled
+  published
+}
+
+model User {
+  id            Int             @id @default(autoincrement())
+  username      String
+  email         String          @unique
+  password_hash String
+  role          Role            @default(public)
+  posts         Post[]          @relation("AuthorPosts")
+  revisions     PostRevision[]  @relation("RevisionAuthor")
+
+  @@map("users")
+}
+
+model Post {
+  id           Int             @id @default(autoincrement())
+  title        String
+  slug         String          @unique
+  content      String
+  status       PostStatus      @default(draft)
+  author_id    Int
+  author       User            @relation("AuthorPosts", fields: [author_id], references: [id])
+  scheduled_for DateTime?
+  published_at DateTime?
+  created_at   DateTime        @default(now())
+  updated_at   DateTime        @updatedAt
+  revisions    PostRevision[]
+
+  @@index([status])
+  @@index([scheduled_for])
+  @@index([published_at])
+  @@map("posts")
+}
+
+model PostRevision {
+  id                 Int      @id @default(autoincrement())
+  post_id            Int
+  post               Post     @relation(fields: [post_id], references: [id], onDelete: Cascade)
+  title_snapshot     String
+  content_snapshot   String
+  revision_author_id Int
+  revision_author    User     @relation("RevisionAuthor", fields: [revision_author_id], references: [id])
+  revision_timestamp DateTime @default(now())
+
+  @@map("post_revisions")
+}
